@@ -1,0 +1,42 @@
+[
+  {
+    "id": "alertnotif_error_demo",
+    "object": "health.alert",
+    "type": "triggered",
+    "alert_rule_id": "alertrule_error_rate",
+    "occurred_at": 1795996800,
+    "dimensions": {"project_id": "proj_demo", "model": "gpt-example", "service_tier": null, "http_status": 500},
+    "window": {"started_at": 1795995900, "ended_at": 1795996800},
+    "measurement": {"type": "error_rate", "value": 0.06, "threshold": 0.05, "request_count": 1000, "error_count": 60}
+  },
+  {
+    "id": "alertnotif_cache_demo",
+    "object": "health.alert",
+    "type": "triggered",
+    "alert_rule_id": "alertrule_cache",
+    "occurred_at": 1795996800,
+    "dimensions": {"project_id": "proj_demo", "model": "gpt-example", "service_tier": null},
+    "window": {"started_at": 1795995900, "ended_at": 1795996800},
+    "measurement": {"type": "prompt_cache_hit_rate", "value": 0.42, "threshold": 0.6, "input_token_count": 500000, "cached_input_token_count": 210000}
+  },
+  {
+    "id": "alertnotif_rate_demo",
+    "object": "health.alert",
+    "type": "triggered",
+    "alert_rule_id": "alertrule_rate_limit",
+    "occurred_at": 1795996800,
+    "dimensions": {"project_id": "proj_demo", "model": "gpt-example", "service_tier": "priority"},
+    "window": {"started_at": 1795995900, "ended_at": 1795996800},
+    "measurement": {"type": "rate_limit_utilization", "value": 0.91, "threshold": 0.85, "consecutive_minutes": 3}
+  },
+  {
+    "id": "alertnotif_fallback_demo",
+    "object": "health.alert",
+    "type": "triggered",
+    "alert_rule_id": "alertrule_fallback",
+    "occurred_at": 1795996800,
+    "dimensions": {"project_id": "proj_demo", "model": "gpt-example", "service_tier": "priority"},
+    "window": {"started_at": 1795996500, "ended_at": 1795996800},
+    "measurement": {"type": "service_tier_fallback_rate", "value": 0.12, "threshold": 0.1, "eligible_attempt_count": 250, "fallback_count": 30}
+  }
+]

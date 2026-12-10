@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openai-health-alerts-lab"
+version = "0.1.0"
+description = "A verifiable webhook receiver and incident analytics lab for OpenAI Health Alerts."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["fastapi>=0.110,<1", "openai>=1.0", "uvicorn[standard]>=0.27,<1"]
+
+[project.optional-dependencies]
+dev = ["ruff>=0.6,<1"]
+
+[project.scripts]
+health-alerts-report = "health_alerts_lab.report:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
