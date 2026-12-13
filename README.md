@@ -50,6 +50,7 @@ Threshold values are fractions (`0.05` means 5%). The project orients `breach_ma
 
 ```bash
 pip install -e '.[dev]'
+python -m unittest discover -s tests -v
 ```
 
 Synthetic examples follow the snapshot field shapes documented by OpenAI and contain no production traffic or credentials. Webhook signature verification requires a real configured webhook secret; all fixture analytics can be run offline.
