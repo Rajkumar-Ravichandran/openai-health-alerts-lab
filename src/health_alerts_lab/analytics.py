@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from math import isfinite
 from typing import Any
 
 # Alerts breach above their threshold except cache hit rate, which breaches below it.
@@ -82,7 +83,10 @@ def _number(data: dict[str, Any], key: str) -> float:
     value = data.get(key)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"measurement.{key} must be numeric")
-    return float(value)
+    numeric = float(value)
+    if not isfinite(numeric):
+        raise ValueError(f"measurement.{key} must be finite")
+    return numeric
 
 
 def _count(data: dict[str, Any], key: str, *, positive: bool = False) -> int:
