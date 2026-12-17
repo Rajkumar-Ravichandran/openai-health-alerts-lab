@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -65,9 +67,33 @@ def main() -> None:
         parser.error("input must contain a JSON array")
     report = build_report(snapshots)
     rendered = markdown(report) if args.format == "markdown" else json.dumps(report, indent=2)
-    destination = args.output.open("w") if args.output else sys.stdout
-    with destination:
-        destination.write(rendered)
+    if args.output:
+        _write_report(args.output, rendered)
+    else:
+        sys.stdout.write(rendered)
+
+
+def _write_report(destination: Path, rendered: str) -> None:
+    """Write a complete report atomically so failures do not truncate old output."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=destination.parent,
+            prefix=f".{destination.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as temporary_file:
+            temporary_path = Path(temporary_file.name)
+            temporary_file.write(rendered)
+            temporary_file.flush()
+            os.fsync(temporary_file.fileno())
+        os.replace(temporary_path, destination)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
