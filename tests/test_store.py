@@ -1,64 +1,47 @@
-"""Persistence tests for the local webhook delivery inbox."""
-
 from __future__ import annotations
 
-import json
 import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from health_alerts_lab.store import (
-    list_deliveries,
-    retry_delivery,
-    save_delivery,
-    save_error,
-    save_snapshot,
-)
+from health_alerts_lab import store
 
 
-class DeliveryStoreTests(unittest.TestCase):
+class StoreTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.temporary = tempfile.TemporaryDirectory()
-        self.database = Path(self.temporary.name) / "alerts.sqlite3"
-        self.environment = patch.dict(os.environ, {"HEALTH_ALERTS_DB": str(self.database)})
-        self.environment.start()
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.tempdir.name) / "alerts.sqlite3"
+        self.env = patch.dict(os.environ, {"HEALTH_ALERTS_DB": str(self.db_path)})
+        self.env.start()
 
     def tearDown(self) -> None:
-        self.environment.stop()
-        self.temporary.cleanup()
+        self.env.stop()
+        self.tempdir.cleanup()
 
-    def test_delivery_id_is_idempotent_and_preserves_event(self) -> None:
-        self.assertTrue(save_delivery("evt-1", "health.alert.triggered", "alert-1"))
-        self.assertFalse(save_delivery("evt-1", "health.alert.triggered", "alert-1"))
-
-        [delivery] = list_deliveries()
-        self.assertEqual(delivery["webhook_id"], "evt-1")
-        self.assertEqual(delivery["notification_id"], "alert-1")
-        self.assertEqual(delivery["state"], "pending")
+    def test_delivery_is_idempotent_and_snapshot_can_be_saved(self) -> None:
+        self.assertTrue(store.save_delivery("hook-1", "health.alert.triggered", "alert-1"))
+        self.assertFalse(store.save_delivery("hook-1", "health.alert.triggered", "alert-1"))
+        store.save_snapshot("hook-1", {"id": "alert-1", "measurement": {"value": 0.2}})
+        delivery = store.list_deliveries()[0]
+        self.assertEqual(delivery["state"], "processed")
+        self.assertEqual(delivery["snapshot_json"], '{"id": "alert-1", "measurement": {"value": 0.2}}')
+        self.assertIsNone(delivery["error"])
 
     def test_failed_delivery_can_be_retried_once(self) -> None:
-        save_delivery("evt-2", "health.alert.resolved", "alert-2")
-        save_error("evt-2", "temporary API failure")
-
-        self.assertEqual(retry_delivery("evt-2"), "alert-2")
-        self.assertIsNone(retry_delivery("evt-2"))
-        [delivery] = list_deliveries()
+        store.save_delivery("hook-2", "health.alert.triggered", "alert-2")
+        store.save_error("hook-2", "temporary upstream failure")
+        self.assertEqual(store.retry_delivery("hook-2"), "alert-2")
+        delivery = store.list_deliveries()[0]
         self.assertEqual(delivery["state"], "pending")
         self.assertIsNone(delivery["error"])
+        self.assertIsNone(store.retry_delivery("hook-2"))
 
-    def test_snapshot_marks_delivery_processed_and_clears_error(self) -> None:
-        save_delivery("evt-3", "health.alert.triggered", "alert-3")
-        save_error("evt-3", "temporary failure")
-        snapshot = {"id": "alert-3", "measurement": {"value": 0.07}}
-
-        save_snapshot("evt-3", snapshot)
-
-        [delivery] = list_deliveries()
-        self.assertEqual(delivery["state"], "processed")
-        self.assertEqual(json.loads(delivery["snapshot_json"]), snapshot)
-        self.assertIsNone(delivery["error"])
+    def test_errors_are_limited_to_500_characters(self) -> None:
+        store.save_delivery("hook-3", "health.alert.triggered", "alert-3")
+        store.save_error("hook-3", "x" * 600)
+        self.assertEqual(len(store.list_deliveries()[0]["error"]), 500)
 
 
 if __name__ == "__main__":

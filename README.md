@@ -56,6 +56,8 @@ python -m unittest discover -s tests -v
 
 Synthetic examples follow the snapshot field shapes documented by OpenAI and contain no production traffic or credentials. Webhook signature verification requires a real configured webhook secret; all fixture analytics can be run offline.
 
+The unit tests use synthetic snapshots and a temporary SQLite database. They do not need API credentials or network access.
+
 ## References
 
 - [OpenAI Health Alerts guide](https://developers.openai.com/api/docs/guides/health-alerts)
