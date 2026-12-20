@@ -13,6 +13,7 @@ from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
 from openai import OpenAI
 
 from .analytics import analyze_snapshot
+from .request_body import MAX_WEBHOOK_BODY_BYTES, RequestBodyTooLarge, read_bounded_body
 from .store import list_deliveries, retry_delivery, save_delivery, save_error, save_snapshot
 
 app = FastAPI(title="OpenAI Health Alerts Lab", version="0.1.0")
@@ -73,8 +74,13 @@ async def receive_webhook(
         raise HTTPException(status_code=400, detail="Missing webhook-id header")
 
     try:
+        raw_body = await read_bounded_body(request.stream(), MAX_WEBHOOK_BODY_BYTES)
+    except RequestBodyTooLarge as exc:
+        raise HTTPException(status_code=413, detail="Webhook request body is too large") from exc
+
+    try:
         event = _openai_client().webhooks.unwrap(
-            await request.body(), request.headers, secret=secret
+            raw_body, request.headers, secret=secret
         )
     except Exception as exc:
         raise HTTPException(status_code=400, detail="Invalid webhook signature or payload") from exc
@@ -85,7 +91,11 @@ async def receive_webhook(
     if event_type not in {"health.alert.triggered", "health.alert.resolved"} or not notification_id:
         raise HTTPException(status_code=400, detail="Unsupported event or missing notification ID")
 
-    inserted = save_delivery(webhook_id, event_type, notification_id)
+    try:
+        inserted = save_delivery(webhook_id, event_type, notification_id)
+    except Exception as exc:
+        # Return a non-2xx response so the provider can retry an event that was not stored.
+        raise HTTPException(status_code=503, detail="Webhook storage is unavailable") from exc
     if inserted:
         background_tasks.add_task(_process_delivery, webhook_id, notification_id)
     return {"accepted": True, "duplicate": not inserted}

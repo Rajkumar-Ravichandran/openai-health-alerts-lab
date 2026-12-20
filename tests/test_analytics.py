@@ -88,6 +88,18 @@ class AnalyzeSnapshotTests(unittest.TestCase):
         self.assertIs(result["measurement"], source["measurement"])
         self.assertEqual(result["observed_rate"], 0.2)
 
+    def test_rejects_non_numeric_and_boolean_measurements(self):
+        for value in (True, False, "0.1", None):
+            with self.subTest(value=value):
+                measurement = {"type": "error_rate", "value": value, "threshold": 0.05}
+                with self.assertRaisesRegex(ValueError, "measurement.value must be numeric"):
+                    analyze_snapshot({"measurement": measurement})
+
+    def test_rejects_integers_that_overflow_float_conversion(self):
+        measurement = {"type": "error_rate", "value": 10**10000, "threshold": 0.05}
+        with self.assertRaisesRegex(ValueError, "measurement.value must be a finite number"):
+            analyze_snapshot({"measurement": measurement})
+
 
 if __name__ == "__main__":
     unittest.main()
