@@ -7,6 +7,7 @@ OpenAI introduced Health Alerts in its API platform in December 2026. A webhook 
 ## What it demonstrates
 
 - Verifies the raw request through the official OpenAI Python SDK `webhooks.unwrap` helper.
+- Limits webhook request bodies to 1 MiB while streaming, before signature verification.
 - Uses `webhook-id` as an idempotency key and stores the verified event in SQLite before returning `202`.
 - Retrieves organization or project scoped alert snapshots with a separate organization Admin API key.
 - Computes a direction-aware threshold margin for error rate, prompt cache hit rate, rate limit utilization, and service tier fallback rate.
